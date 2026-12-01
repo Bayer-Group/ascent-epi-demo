@@ -99,7 +99,7 @@ dependencies = [
     "openpyxl",                  # lazy: pandas read_excel() in query_library.py
     "azure-ai-inference",
     "cryptography>=50.0.0",
-    "google-cloud-aiplatform",   # vertexai
+    "google-cloud-aiplatform>=1.133.0,<2",   # vertexai; floor = first release fixing GHSA-wh2j-26j7-9728; <2 keeps vertexai.preview.generative_models
     "httpx",
     "langgraph>=1.2.24",
     "matplotlib",                # eager in models/inference/criteria_to_counts.py

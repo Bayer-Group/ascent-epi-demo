@@ -8,8 +8,9 @@
 #   * Security updates (Dependabot group "security") are merged immediately,
 #     without waiting for CI.
 #   * Weekly minor/patch updates (group "minor-and-patch") are merged once the
-#     CI workflow has passed on the PR's exact head commit. If CI fails the PR
-#     stays open for a human.
+#     CI workflow has passed on the PR's exact head commit, unless the update
+#     downgrades any package. If CI fails or a downgrade is found the PR stays
+#     open for a human.
 #   * Major version updates are never touched here; they need a human.
 #
 # The group names come from .github/dependabot.yml.
@@ -74,5 +75,24 @@ jobs:
             echo "No open Dependabot PR for $BRANCH; nothing to do."
             exit 0
           fi
+
+          # Refuse downgrades. Resolving a group can move a package backwards to
+          # satisfy another bump (PR #43 took google-cloud-aiplatform from
+          # 1.133.0 back to 1.91.0 and reopened a security alert). CI cannot see
+          # that, so check every "Updates `pkg` from X to Y" line Dependabot
+          # writes into the PR body.
+          downgrades=$(gh pr view "$pr" --repo "$REPO" --json body --jq .body | tr -d '\r' |
+            sed -nE 's/^Updates `([^`]+)` from ([^ ]+) to ([^ ]+)$/\1 \2 \3/p' |
+            while read -r name from to; do
+              [ "$from" = "$to" ] && continue
+              hi=$(printf '%s\n%s\n' "$from" "$to" | sort -V | tail -1)
+              [ "$hi" = "$from" ] && echo "- \`$name\` $from -> $to"
+            done)
+          if [ -n "$downgrades" ]; then
+            echo "Downgrades found; leaving PR #$pr for a human:"; echo "$downgrades"
+            gh pr comment "$pr" --repo "$REPO" --body "$(printf 'Not auto-merged: this update downgrades\n\n%s\n\nA downgrade can reintroduce a fixed vulnerability. Review it, or add a version floor in pyproject.toml and let Dependabot recreate the PR.' "$downgrades")"
+            exit 0
+          fi
+
           # --match-head-commit: only merge the commit CI actually tested.
           gh pr merge "$pr" --repo "$REPO" --squash --delete-branch --match-head-commit "$SHA"
