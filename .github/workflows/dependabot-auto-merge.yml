@@ -13,7 +13,9 @@
 #     open for a human.
 #   * Major version updates are never touched here; they need a human.
 #
-# The group names come from .github/dependabot.yml.
+# The group names come from .github/dependabot.yml. Version updates are
+# currently disabled there (security-only), so the version-update job below is
+# dormant; it is kept so that re-enabling weekly updates stays safe.
 #
 # Note: merges made with GITHUB_TOKEN do not trigger new workflow runs, so CI
 # does not re-run on main after an auto-merge. It already ran on the PR (except

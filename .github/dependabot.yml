@@ -1,17 +1,17 @@
-# Dependabot configuration.
+# Dependabot: security updates only.
 #
-# Two kinds of pull request come out of this file:
+# Routine version bumps are disabled (open-pull-requests-limit: 0). A grouped
+# minor/patch sweep (#43) once made uv downgrade google-cloud-aiplatform back
+# to a vulnerable release; with security-only updates the only automatic
+# changes are fixes for known vulnerabilities. Refresh dependencies by hand,
+# in a reviewed PR, when needed.
 #
-#   * Security updates -- opened as soon as an alert is raised (requires
-#     "Dependabot security updates" to be enabled in the repository settings).
-#     All of them land in the "security" group so the auto-merge workflow can
-#     recognise them and merge without waiting for CI.
-#   * Version updates -- a weekly sweep. Minor and patch bumps are grouped into
-#     one PR per directory and auto-merged once CI passes; major bumps get their
-#     own PR and are left for a human.
+# The limit does not apply to security updates: Dependabot still opens a PR
+# for every alert with a patched release (requires "Dependabot security
+# updates" in Settings -> Advanced Security), and
+# .github/workflows/dependabot-auto-merge.yml merges it immediately.
 #
-# The group names "security" and "minor-and-patch" are load-bearing: the
-# auto-merge workflow (.github/workflows/dependabot-auto-merge.yml) keys on them.
+# The group name "security" is load-bearing: the auto-merge workflow keys on it.
 
 version: 2
 
@@ -19,55 +19,40 @@ updates:
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "daily"
+    open-pull-requests-limit: 0
     groups:
       security:
         applies-to: security-updates
         patterns: ["*"]
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
 
   - package-ecosystem: "uv"
     directory: "/services/medical-coder"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "daily"
+    open-pull-requests-limit: 0
     groups:
       security:
         applies-to: security-updates
         patterns: ["*"]
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "daily"
+    open-pull-requests-limit: 0
     groups:
       security:
         applies-to: security-updates
         patterns: ["*"]
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
 
   # Base images. Both projects require Python >=3.12,<3.13, so the python image
-  # is held on 3.12: minor/major tag bumps (3.13-slim, ...) are ignored, while
-  # rebuilt 3.12 images still come through.
+  # is held on 3.12 even for security updates.
   - package-ecosystem: "docker"
     directories: ["/", "/services/medical-coder"]
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "daily"
+    open-pull-requests-limit: 0
     ignore:
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
@@ -75,7 +60,3 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
