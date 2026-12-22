@@ -15,13 +15,21 @@ def _plotting():
     were at module scope, so every container start paid for matplotlib and
     seaborn and the Agg backend was configured process-wide as a side effect of
     an import.
+
+    matplotlib and seaborn are not dependencies of this project (they pull in
+    Pillow, which has an unpatched advisory); install them locally to plot.
     """
     os.environ.setdefault("MPLBACKEND", "Agg")
-    import matplotlib
+    try:
+        import matplotlib
 
-    matplotlib.use("Agg")  # non-interactive; avoids tkinter threading errors
-    import matplotlib.pyplot as plt
-    import seaborn as sns
+        matplotlib.use("Agg")  # non-interactive; avoids tkinter threading errors
+        import matplotlib.pyplot as plt
+        import seaborn as sns
+    except ImportError as exc:
+        raise ImportError(
+            "Uncertainty plots need matplotlib and seaborn, which are not installed by default: `uv pip install matplotlib seaborn`"
+        ) from exc
 
     return plt, sns
 
@@ -43,14 +51,13 @@ def plot_uncertainty_decomposition(uncertainty, interpretations, results, out_fo
         out_path.mkdir(parents=True, exist_ok=True)
 
         # Get matrices from uncertainty
-        w_ii = uncertainty['matrices']['W_II']
-        w_rr = uncertainty['matrices']['W_RR']
-        w_ir = uncertainty['matrices']['W_IR']
-        w_full = uncertainty['matrices']['W_full']
+        w_ii = uncertainty["matrices"]["W_II"]
+        w_rr = uncertainty["matrices"]["W_RR"]
+        w_ir = uncertainty["matrices"]["W_IR"]
 
         # Get graphs from uncertainty
-        g_ii = uncertainty['graphs']['G_II']
-        g_rr = uncertainty['graphs']['G_RR']
+        g_ii = uncertainty["graphs"]["G_II"]
+        g_rr = uncertainty["graphs"]["G_RR"]
 
         # 1. Plot interpretation similarity graph
         plt.figure(figsize=(10, 8))
@@ -153,20 +160,17 @@ def plot_uncertainty_decomposition(uncertainty, interpretations, results, out_fo
         nx.draw_networkx_labels(G_full, pos, font_size=10)
 
         # Draw similarity edges (between interpretations or between results)
-        similarity_edges = [(u, v) for u, v in G_full.edges()
-                            if (u.startswith("I") and v.startswith("I")) or
-                            (u.startswith("R") and v.startswith("R"))]
+        similarity_edges = [
+            (u, v) for u, v in G_full.edges() if (u.startswith("I") and v.startswith("I")) or (u.startswith("R") and v.startswith("R"))
+        ]
 
         similarity_weights = [G_full[u][v]["weight"] * 3 for u, v in similarity_edges]
         nx.draw_networkx_edges(G_full, pos, edgelist=similarity_edges, width=similarity_weights, alpha=0.7)
 
         # Draw mapping edges (between interpretations and results)
-        mapping_edges = [(u, v) for u, v in G_full.edges()
-                         if (u.startswith("I") and v.startswith("R")) or
-                         (u.startswith("R") and v.startswith("I"))]
+        mapping_edges = [(u, v) for u, v in G_full.edges() if (u.startswith("I") and v.startswith("R")) or (u.startswith("R") and v.startswith("I"))]
 
-        nx.draw_networkx_edges(G_full, pos, edgelist=mapping_edges,
-                               width=2, alpha=1.0, edge_color="red", style="dashed")
+        nx.draw_networkx_edges(G_full, pos, edgelist=mapping_edges, width=2, alpha=1.0, edge_color="red", style="dashed")
 
         # Add edge labels for similarity edges
         similarity_edge_labels = {(u, v): f"{G_full[u][v]['weight']:.2f}" for u, v in similarity_edges}
@@ -182,39 +186,33 @@ def plot_uncertainty_decomposition(uncertainty, interpretations, results, out_fo
         plt.figure(figsize=(10, 6))
 
         # Get all entropy values
-        H_I = uncertainty['entropies']['H_I']
-        H_R_given_I = uncertainty['entropies']['H(R|I)']
-        H_R = uncertainty['entropies']['H_R']
-        H_I_R = uncertainty['entropies']['H_QIR']  # H(I,R) = H_QIR
+        H_I = uncertainty["entropies"]["H_I"]
+        H_R_given_I = uncertainty["entropies"]["H(R|I)"]
+        H_R = uncertainty["entropies"]["H_R"]
+        H_I_R = uncertainty["entropies"]["H_QIR"]  # H(I,R) = H_QIR
 
         # Create bar plot with all four entropy measures
-        labels = ['H(I)\nInterpretation\nAmbiguity',
-                  'H(R|I)\nModel\nInstability',
-                  'H(R)\nResult\nEntropy',
-                  'H(I,R)\nTotal\nUncertainty']
+        labels = ["H(I)\nInterpretation\nAmbiguity", "H(R|I)\nModel\nInstability", "H(R)\nResult\nEntropy", "H(I,R)\nTotal\nUncertainty"]
         values = [H_I, H_R_given_I, H_R, H_I_R]
-        colors = ['#4A90E2', '#50C878', '#FFB347', '#E74C3C']  # Blue, Green, Orange, Red
+        colors = ["#4A90E2", "#50C878", "#FFB347", "#E74C3C"]  # Blue, Green, Orange, Red
 
-        bars = plt.bar(labels, values, color=colors, alpha=0.8, edgecolor='black', linewidth=1.5)
+        bars = plt.bar(labels, values, color=colors, alpha=0.8, edgecolor="black", linewidth=1.5)
 
         # Add value labels on top of bars
         for bar, value in zip(bars, values):
             height = bar.get_height()
-            plt.text(bar.get_x() + bar.get_width()/2., height,
-                    f'{value:.4f}',
-                    ha='center', va='bottom', fontsize=10, fontweight='bold')
+            plt.text(bar.get_x() + bar.get_width() / 2.0, height, f"{value:.4f}", ha="center", va="bottom", fontsize=10, fontweight="bold")
 
         # Add horizontal line showing chain rule: H(I,R) = H(I) + H(R|I)
         chain_rule_sum = H_I + H_R_given_I
-        plt.axhline(y=chain_rule_sum, color='purple', linestyle='--', linewidth=2,
-                   label=f'H(I) + H(R|I) = {chain_rule_sum:.4f}')
+        plt.axhline(y=chain_rule_sum, color="purple", linestyle="--", linewidth=2, label=f"H(I) + H(R|I) = {chain_rule_sum:.4f}")
 
-        plt.ylabel("Entropy (bits)", fontsize=12, fontweight='bold')
-        plt.title("Uncertainty Decomposition - Complete View", fontsize=14, fontweight='bold')
-        plt.legend(loc='upper right', fontsize=10)
-        plt.grid(axis='y', alpha=0.3, linestyle='--')
+        plt.ylabel("Entropy (bits)", fontsize=12, fontweight="bold")
+        plt.title("Uncertainty Decomposition - Complete View", fontsize=14, fontweight="bold")
+        plt.legend(loc="upper right", fontsize=10)
+        plt.grid(axis="y", alpha=0.3, linestyle="--")
         plt.tight_layout()
-        plt.savefig(Path(out_folder) / "uncertainty_decomposition.png", dpi=300, bbox_inches='tight')
+        plt.savefig(Path(out_folder) / "uncertainty_decomposition.png", dpi=300, bbox_inches="tight")
         plt.close()
 
         # 5. Plot similarity matrices as heatmaps
@@ -238,24 +236,36 @@ def plot_similarity_heatmaps(uncertainty, interpretations, results, out_folder):
     """
     plt, sns = _plotting()
     # Get matrices
-    w_ii = uncertainty['matrices']['W_II']
-    w_rr = uncertainty['matrices']['W_RR']
-    w_full = uncertainty['matrices']['W_full']
+    w_ii = uncertainty["matrices"]["W_II"]
+    w_rr = uncertainty["matrices"]["W_RR"]
+    w_full = uncertainty["matrices"]["W_full"]
 
     # W_II heatmap
     plt.figure(figsize=(8, 6))
-    sns.heatmap(w_ii, annot=True, cmap="YlGnBu", vmin=0, vmax=1,
-                xticklabels=[f"I{i + 1}" for i in range(len(interpretations))],
-                yticklabels=[f"I{i + 1}" for i in range(len(interpretations))])
+    sns.heatmap(
+        w_ii,
+        annot=True,
+        cmap="YlGnBu",
+        vmin=0,
+        vmax=1,
+        xticklabels=[f"I{i + 1}" for i in range(len(interpretations))],
+        yticklabels=[f"I{i + 1}" for i in range(len(interpretations))],
+    )
     plt.title("Interpretation Similarity Matrix (W_II)")
     plt.savefig(Path(out_folder) / "w_ii_heatmap.png", dpi=300)
     plt.close()
 
     # W_RR heatmap
     plt.figure(figsize=(8, 6))
-    sns.heatmap(w_rr, annot=True, cmap="YlGnBu", vmin=0, vmax=1,
-                xticklabels=[f"R{i + 1}" for i in range(len(results))],
-                yticklabels=[f"R{i + 1}" for i in range(len(results))])
+    sns.heatmap(
+        w_rr,
+        annot=True,
+        cmap="YlGnBu",
+        vmin=0,
+        vmax=1,
+        xticklabels=[f"R{i + 1}" for i in range(len(results))],
+        yticklabels=[f"R{i + 1}" for i in range(len(results))],
+    )
     plt.title("Result Similarity Matrix (W_RR)")
     plt.savefig(Path(out_folder) / "w_rr_heatmap.png", dpi=300)
     plt.close()
@@ -268,12 +278,11 @@ def plot_similarity_heatmaps(uncertainty, interpretations, results, out_folder):
     # Create labels for the full matrix
     labels = [f"I{i + 1}" for i in range(n_interp)] + [f"R{i + 1}" for i in range(n_results)]
 
-    sns.heatmap(w_full, annot=False, cmap="YlGnBu", vmin=0, vmax=1,
-                xticklabels=labels, yticklabels=labels)
+    sns.heatmap(w_full, annot=False, cmap="YlGnBu", vmin=0, vmax=1, xticklabels=labels, yticklabels=labels)
 
     # Add lines to separate interpretations and results
-    plt.axhline(y=n_interp, color='r', linestyle='-')
-    plt.axvline(x=n_interp, color='r', linestyle='-')
+    plt.axhline(y=n_interp, color="r", linestyle="-")
+    plt.axvline(x=n_interp, color="r", linestyle="-")
 
     plt.title("Full System Similarity Matrix (W)")
     plt.savefig(Path(out_folder) / "w_full_heatmap.png", dpi=300)
