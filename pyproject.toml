@@ -58,7 +58,7 @@ dependencies = [
     "numpy>=2.2.2",
     "aws-embedded-metrics",
     "opentelemetry-sdk>=1.45.2",
-    "opentelemetry-api>=1.45.2",
+    "opentelemetry-api>=1.46.2",
     "opentelemetry-exporter-otlp>=1.45.2",
     "opentelemetry-distro>=0.66b2",
     "opentelemetry-instrumentation-fastapi>=0.66b2",
@@ -117,7 +117,7 @@ dependencies = [
     "tiktoken",
     "torch>=2.13.0",             # eager in models/uncertainty/uncertainty_kernel_laplacian.py
     "tqdm",
-    "transformers>=5.24.1",
+    "transformers>=5.25.0",
     "typing-extensions",
 ]
 
