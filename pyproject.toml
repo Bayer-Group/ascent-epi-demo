@@ -37,6 +37,9 @@ dependencies = [
     # the warehouse imports both directly -- session.py opens the DuckDB
     # connection and transpiles Snowflake SQL to the DuckDB dialect.
     "anyio>=4.13.0",
+    # Provides the `orjson` module in place of the real orjson, which
+    # [tool.uv] exclude-dependencies removes; see vendor/orjson-compat/orjson/__init__.py.
+    "ascent-orjson-compat",
     "botocore>=1.44.12",
     # Pinned to the versions the tree was already resolving through ibis. A
     # dependency removal should not also bump the SQL transpiler the warehouse
@@ -102,7 +105,6 @@ dependencies = [
     "google-cloud-aiplatform>=1.133.0,<2",   # vertexai; floor = first release fixing GHSA-wh2j-26j7-9728; <2 keeps vertexai.preview.generative_models
     "httpx",
     "langgraph>=1.2.24",
-    "matplotlib",                # eager in models/inference/criteria_to_counts.py
     "msal",
     "networkx",
     "openai",
@@ -126,17 +128,11 @@ dependencies = [
 #   python -m pip install .[dev]
 #   uv sync --extra dev
 [project.optional-dependencies]
-# Imported lazily and unreachable on any request path: seaborn only from the
-# guarded uncertainty plots, streamlit only from st.error handlers in
-# criteria_to_counts. Install with `uv sync --extra research` if you need them.
-#
-# gitpython is not imported here at all -- it arrives under streamlit, which
-# pins only a lower bound. Named explicitly to hold it past CVE-2026-78676,
-# where a dormant multi-line git-config value is corrupted into a live
-# directive (core.hooksPath) on an unrelated config write, giving RCE. This
-# extra is not installed by default and not in the image, so the alert is the
-# main cost -- but a floor is cheaper than explaining that every time.
-research = ["seaborn", "streamlit", "gitpython>=3.2.1"]
+# No plotting dependencies (matplotlib, seaborn, streamlit -- the former
+# "research" extra): they pull in Pillow, and every Pillow release through
+# 13.0.0 has an unpatched advisory (GHSA-rr9w-vmjp-9cg9). Nothing on a request
+# path plots; the uncertainty plots need `plot` and `out_folder`, which
+# production never sets. To plot locally: `uv pip install matplotlib seaborn`.
 
 # Tools useful during development
 dev = [
@@ -195,6 +191,7 @@ explicit = true
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
+ascent-orjson-compat = { path = "vendor/orjson-compat" }
 
 [tool.pyright]
 include = ["src"]
@@ -204,6 +201,14 @@ typeCheckingMode = "basic"
 # Security floors for transitive dependencies. Each floor is the first release
 # that fixes the open advisories for that package (GitHub Advisory Database).
 [tool.uv]
+# orjson: every release through 3.13.0 has open advisories and none is patched
+# (GHSA-x24x-6cph-g679, GHSA-gxwc-9pfr-x84p, GHSA-8w9h-qcf8-jg86,
+# GHSA-xx49-6mph-j9xm). Excluding it keeps it out of the lock and the
+# environment; the `orjson` module comes from
+# ascent-orjson-compat instead. Remove both once a fixed orjson is released.
+exclude-dependencies = ["orjson"]
+# exclude-dependencies needs uv >= 0.9.8 to re-lock: an older uv ignores it and
+# would put orjson back. Installing from the committed lock works with any uv.
 constraint-dependencies = [
     "authlib>=1.9.1",
     "brotli>=1.2.1",
@@ -216,7 +221,6 @@ constraint-dependencies = [
     "mako>=1.4.2",
     "msgpack>=1.2.3",
     "multidict>=6.9.1",
-    "pillow>=13.0.0",
     "pyarrow>=23.0.1",
     "pyasn1>=0.6.5",
     "pyopenssl>=26.0.0",

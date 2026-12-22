@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 # Pinned, not :latest -- an unpinned builder makes the image non-reproducible
 # and silently changes resolver behaviour between two builds of the same commit.
-COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.9.8 /uv /uvx /bin/
 
 # UV_HTTP_TIMEOUT: uv defaults to 30s per request, and this image pulls some
 # very large wheels (torch, scikit-learn, sentence-transformers). On a slow or
@@ -15,6 +15,9 @@ WORKDIR /app
 # Manifest and lock alone, so the dependency layer caches on their content
 # rather than on the whole source tree.
 COPY pyproject.toml uv.lock ./
+# Local path dependency (the stdlib stand-in for orjson), installed with the
+# dependencies, so it must be present before `uv sync`.
+COPY vendor/ vendor/
 
 # Install requirements
 # The lock is COPYed and honoured, not regenerated. This used to run

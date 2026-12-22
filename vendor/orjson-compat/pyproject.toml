@@ -1,0 +1,14 @@
+# Pure-Python replacement for orjson; see orjson/__init__.py for why.
+[project]
+name = "ascent-orjson-compat"
+version = "1.0.0"
+description = "Stdlib-json stand-in for orjson, used while orjson has unpatched advisories"
+requires-python = ">=3.12"
+license = "BSD-3-Clause"
+
+[build-system]
+requires = ["setuptools>=84.1.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["orjson"]

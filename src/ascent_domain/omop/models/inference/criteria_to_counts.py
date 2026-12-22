@@ -33,16 +33,6 @@ from ascent_platform.warehouse.session import get_db
 logger = logging.getLogger(__name__)
 
 
-def _plt():
-    """matplotlib on first use -- only the funnel-plot helper needs it."""
-    import matplotlib
-
-    matplotlib.use("Agg")  # non-interactive; avoids tkinter threading errors
-    import matplotlib.pyplot as plt
-
-    return plt
-
-
 class CriteriaProcessor:
     VALID_ASSISTANT_TYPES = {
         "claude_sonnet",
